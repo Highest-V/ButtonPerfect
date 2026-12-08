@@ -1,0 +1,7 @@
+## Interface: 30300
+## Title: Button Perfect
+## Notes: Персональные названия для заклинаний на панелях и в подсказках
+## Version: 1.0
+## SavedVariablesPerCharacter: ButtonPerfectDB
+
+ButtonPerfect.lua
