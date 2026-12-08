@@ -192,6 +192,15 @@ function ButtonPerfect.HideControls()
     ButtonPerfect.activeSpellName = nil
     ButtonPerfect.activeOwnerFrame = nil
 end
+local bpCheckFrame = CreateFrame("Frame")
+bpCheckFrame:SetScript("OnUpdate", function()
+    if not bpToggleBtn:IsShown() or bpEditBox:IsShown() then return end
+    local owner = ButtonPerfect.activeOwnerFrame
+    if not owner or not owner:IsVisible() or (not MouseIsOver(owner) and not MouseIsOver(bpToggleBtn)) then
+        ButtonPerfect.HideControls()
+    end
+end)
+
 
 -- ============================================================================
 -- 3. ОБРАБОТКА ПОДСКАЗОК (ТУЛТИПОВ)
