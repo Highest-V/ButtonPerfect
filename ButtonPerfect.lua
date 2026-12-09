@@ -174,11 +174,7 @@ function ButtonPerfect.AttachToOwner(owner, spellName)
     ButtonPerfect.activeOwnerFrame = owner
     bpToggleBtn:ClearAllPoints()
 
-    if isSpellBook then
-        bpToggleBtn:SetPoint("TOPLEFT", owner, "TOPRIGHT", 4, 0)
-    else
-        bpToggleBtn:SetPoint("TOPLEFT", owner, "TOPRIGHT", 2, 0)
-    end
+    bpToggleBtn:SetPoint("TOPLEFT", owner, "TOPRIGHT", -1, 0)
 
     bpToggleBtn:Show()
 end
