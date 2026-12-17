@@ -1,0 +1,39 @@
+name: Build Release
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get Version from TOC
+        id: ver
+        run: |
+          VER=$(grep -oP '## Version:\s*\K[0-9.]+' ButtonPerfect.toc)
+          echo "version=$VER" >> $GITHUB_OUTPUT
+
+      - name: Package Addon
+        run: |
+          mkdir -p build/ButtonPerfect
+          cp -r ButtonPerfect.toc ButtonPerfect.lua BP_Version.lua build/ButtonPerfect/
+          cd build
+          zip -r ../ButtonPerfect.zip ButtonPerfect
+
+      - name: Update Latest Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "ButtonPerfect v${{ steps.ver.outputs.version }}"
+          body: "Актуальная версия аддона: **v${{ steps.ver.outputs.version }}**"
+          files: ButtonPerfect.zip
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

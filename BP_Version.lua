@@ -2,7 +2,7 @@
 --  ButtonPerfect Version Check (Private)
 -- ============================================================
 
-local BP_addonVersion  = "1.4"
+local BP_addonVersion  = "1.5"
 local BP_requestPrefix = "BP_HV_REQ"
 local BP_replyPrefix   = "BP_HV_ANS"
 
