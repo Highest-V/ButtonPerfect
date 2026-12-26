@@ -13,12 +13,23 @@ ButtonPerfect.activeSpellName = nil
 ButtonPerfect.activeOwnerFrame = nil
 ButtonPerfect.isGreeted = false
 
+-- Вспомогательная функция для получения текста и флага отображения на кнопке
+function ButtonPerfect.GetSpellData(spellName)
+    if not spellName or not ButtonPerfectDB then return nil, false end
+    local entry = ButtonPerfectDB[spellName]
+    if type(entry) == "table" then
+        return entry.text, entry.showOnButton == true
+    elseif type(entry) == "string" and entry ~= "" then
+        return entry, false
+    end
+    return nil, false
+end
+
 -- Надежное получение имени заклинания из слота панели действий (учитывает скиллы, таланты и профессии)
 function ButtonPerfect.GetActionSpellName(slot)
     if not slot or slot <= 0 then return nil end
     local actionType, id, subType = GetActionInfo(slot)
     if actionType == "spell" and id and id > 0 then
-        -- В 3.3.5 id может быть как SpellID, так и индексом в книге заклинаний
         local nameById = GetSpellInfo(id)
         if nameById and ButtonPerfectDB and ButtonPerfectDB[nameById] then
             return nameById
@@ -40,7 +51,6 @@ end
 function ButtonPerfect.UpdateSingleButton(button)
     if not button then return end
 
-    -- В стандартном интерфейсе 3.3.5 слот кнопки вычисляется через ActionButton_GetPagedID
     local action = (ActionButton_GetPagedID and ActionButton_GetPagedID(button))
         or button.action
         or (button.GetAttribute and button:GetAttribute("action"))
@@ -53,8 +63,8 @@ function ButtonPerfect.UpdateSingleButton(button)
     local actionType = GetActionInfo(action)
     if actionType == "spell" then
         local spellName = ButtonPerfect.GetActionSpellName(action)
-        local customLabel = spellName and ButtonPerfectDB and ButtonPerfectDB[spellName]
-        if customLabel and customLabel ~= "" then
+        local customLabel, showOnButton = ButtonPerfect.GetSpellData(spellName)
+        if customLabel and customLabel ~= "" and showOnButton then
             nameText:SetText(customLabel)
             nameText:Show()
         else
@@ -96,7 +106,6 @@ bpToggleIcon:SetPoint("CENTER", 0, 0)
 bpToggleIcon:SetText("+")
 bpToggleIcon:SetTextColor(0, 0, 0, 1)
 
--- Тултип самой зеленой кнопки
 bpToggleBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("Нажми, чтобы добавить название", 0.96, 0.87, 0.70)
@@ -124,28 +133,91 @@ bpEditBox:SetBackdrop({
 bpEditBox:SetBackdropColor(0.08, 0.12, 0.10, 0.95)
 bpEditBox:SetBackdropBorderColor(0, 0, 0, 1)
 
-bpEditBox:SetScript("OnEnterPressed", function(self)
+-- Чекбокс рядом с полем ввода в кастомной яркой фиолетовой рамке
+local bpShowOnBtnCheck = CreateFrame("CheckButton", "ButtonPerfectShowOnBtnCheck", bpEditBox)
+bpShowOnBtnCheck:SetSize(20, 20)
+bpShowOnBtnCheck:SetPoint("LEFT", bpEditBox, "RIGHT", 3, 0)
+bpShowOnBtnCheck:SetChecked(false)
+
+bpShowOnBtnCheck:SetBackdrop({
+    bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeSize = 2,
+})
+bpShowOnBtnCheck:SetBackdropColor(0.08, 0.12, 0.10, 0.95)
+bpShowOnBtnCheck:SetBackdropBorderColor(0.75, 0.25, 1.0, 1) -- Яркая фиолетовая рамка
+
+local bpCheckHighlight = bpShowOnBtnCheck:CreateTexture(nil, "HIGHLIGHT")
+bpCheckHighlight:SetPoint("TOPLEFT", 2, -2)
+bpCheckHighlight:SetPoint("BOTTOMRIGHT", -2, 2)
+bpCheckHighlight:SetTexture("Interface\\Buttons\\WHITE8X8")
+bpCheckHighlight:SetVertexColor(0.75, 0.25, 1.0, 0.25)
+
+local bpCheckMark = bpShowOnBtnCheck:CreateTexture(nil, "OVERLAY")
+bpCheckMark:SetSize(16, 16)
+bpCheckMark:SetPoint("CENTER", 0, 0)
+bpCheckMark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+bpShowOnBtnCheck:SetCheckedTexture(bpCheckMark)
+
+bpShowOnBtnCheck:SetScript("OnEnter", function(self)
+    self:SetBackdropBorderColor(0.90, 0.45, 1.0, 1)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Отображать на кнопке панели", 0.96, 0.87, 0.70)
+    GameTooltip:AddLine("Если галочка стоит — название появится и в тултипе, и на самой кнопке.\nЕсли снята — только в тултипе.", 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+
+bpShowOnBtnCheck:SetScript("OnLeave", function(self)
+    self:SetBackdropBorderColor(0.75, 0.25, 1.0, 1)
+    GameTooltip:Hide()
+end)
+
+-- Функция сохранения введенного значения и состояния галочки
+local function SaveCurrentSpellEntry()
     local spellName = ButtonPerfect.activeSpellName
     if spellName and ButtonPerfectDB then
-        local text = strtrim(self:GetText() or "")
+        local text = strtrim(bpEditBox:GetText() or "")
         if text == "" then
             ButtonPerfectDB[spellName] = nil
         else
-            ButtonPerfectDB[spellName] = text
+            ButtonPerfectDB[spellName] = {
+                text = text,
+                showOnButton = bpShowOnBtnCheck:GetChecked() and true or false
+            }
         end
         ButtonPerfect.RefreshAllButtons()
     end
+end
+
+bpShowOnBtnCheck:SetScript("OnClick", function(self)
+    SaveCurrentSpellEntry()
+    bpEditBox:SetFocus()
+end)
+
+bpEditBox:SetScript("OnEnterPressed", function(self)
+    SaveCurrentSpellEntry()
     self:ClearFocus()
     self:Hide()
+    GameTooltip:Hide()
 end)
 
 bpEditBox:SetScript("OnEscapePressed", function(self)
     self:ClearFocus()
     self:Hide()
+    GameTooltip:Hide()
 end)
 
-bpEditBox:SetScript("OnEditFocusLost", function(self)
-    self:Hide()
+-- Отложенная проверка потери фокуса, чтобы клик по чекбоксу не закрывал поле
+local focusCheckTimer = 0
+local pendingFocusCheck = false
+
+bpEditBox:SetScript("OnEditFocusLost", function()
+    pendingFocusCheck = true
+    focusCheckTimer = 0.05
+end)
+
+bpEditBox:SetScript("OnEditFocusGained", function()
+    pendingFocusCheck = false
 end)
 
 bpToggleBtn:SetScript("OnClick", function(self)
@@ -153,9 +225,14 @@ bpToggleBtn:SetScript("OnClick", function(self)
     if not spellName then return end
     GameTooltip:Hide()
     self:Hide()
+
+    local currentText, showOnBtn = ButtonPerfect.GetSpellData(spellName)
+
     bpEditBox:ClearAllPoints()
     bpEditBox:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 2)
-    bpEditBox:SetText((ButtonPerfectDB and ButtonPerfectDB[spellName]) or "")
+    bpEditBox:SetText(currentText or "")
+    bpShowOnBtnCheck:SetChecked(showOnBtn)
+
     bpEditBox:Show()
     bpEditBox:SetFocus()
     bpEditBox:HighlightText()
@@ -173,9 +250,7 @@ function ButtonPerfect.AttachToOwner(owner, spellName)
     ButtonPerfect.activeSpellName = spellName
     ButtonPerfect.activeOwnerFrame = owner
     bpToggleBtn:ClearAllPoints()
-
     bpToggleBtn:SetPoint("TOPLEFT", owner, "TOPRIGHT", -1, 0)
-
     bpToggleBtn:Show()
 end
 
@@ -185,11 +260,24 @@ function ButtonPerfect.HideControls()
         bpEditBox:ClearFocus()
         bpEditBox:Hide()
     end
+    GameTooltip:Hide()
     ButtonPerfect.activeSpellName = nil
     ButtonPerfect.activeOwnerFrame = nil
 end
+
 local bpCheckFrame = CreateFrame("Frame")
-bpCheckFrame:SetScript("OnUpdate", function()
+bpCheckFrame:SetScript("OnUpdate", function(_, elapsed)
+    if pendingFocusCheck then
+        focusCheckTimer = focusCheckTimer - elapsed
+        if focusCheckTimer <= 0 then
+            pendingFocusCheck = false
+            if not bpEditBox:HasFocus() and not MouseIsOver(bpShowOnBtnCheck) then
+                bpEditBox:Hide()
+                GameTooltip:Hide()
+            end
+        end
+    end
+
     if not bpToggleBtn:IsShown() or bpEditBox:IsShown() then return end
     local owner = ButtonPerfect.activeOwnerFrame
     if not owner or not owner:IsVisible() or (not MouseIsOver(owner) and not MouseIsOver(bpToggleBtn)) then
@@ -197,13 +285,11 @@ bpCheckFrame:SetScript("OnUpdate", function()
     end
 end)
 
-
 -- ============================================================================
 -- 3. ОБРАБОТКА ПОДСКАЗОК (ТУЛТИПОВ)
 -- ============================================================================
 function ButtonPerfect.InjectTooltip(tooltip, spellName)
-    if not spellName or not ButtonPerfectDB then return end
-    local customLabel = ButtonPerfectDB[spellName]
+    local customLabel = ButtonPerfect.GetSpellData(spellName)
     if not customLabel or customLabel == "" then return end
 
     local left1 = _G[tooltip:GetName() .. "TextLeft1"]
@@ -292,16 +378,16 @@ bpEventFrame:SetScript("OnEvent", function(self, event, arg1)
             end
         elseif arg1 == "Blizzard_TalentUI" then
             if PlayerTalentFrame then
-            PlayerTalentFrame:HookScript("OnHide", ButtonPerfect.HideControls)
+                PlayerTalentFrame:HookScript("OnHide", ButtonPerfect.HideControls)
+            end
         end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if not ButtonPerfect.isGreeted then
+            DEFAULT_CHAT_FRAME:AddMessage("Button Perfect - теперь ты знаешь где что", 0.96, 0.87, 0.70)
+            ButtonPerfect.isGreeted = true
+        end
+        ButtonPerfect.RefreshAllButtons()
+    else
+        ButtonPerfect.RefreshAllButtons()
     end
-elseif event == "PLAYER_ENTERING_WORLD" then
-    if not ButtonPerfect.isGreeted then
-        DEFAULT_CHAT_FRAME:AddMessage("Button Perfect - теперь ты знаешь где что", 0.96, 0.87, 0.70)
-        ButtonPerfect.isGreeted = true
-    end
-    ButtonPerfect.RefreshAllButtons()
-else
-    ButtonPerfect.RefreshAllButtons()
-end
 end)
