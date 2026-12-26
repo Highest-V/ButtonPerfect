@@ -31,8 +31,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
+          target_commitish: main
+          make_latest: true
           name: "ButtonPerfect v${{ steps.ver.outputs.version }}"
-          body: "Актуальная версия аддона: **v${{ steps.ver.outputs.version }}**"
+          body: |
+            Актуальная версия аддона: **v${{ steps.ver.outputs.version }}**
+            Прямая ссылка на скачивание: https://github.com/Highest-V/ButtonPerfect/releases/download/latest/ButtonPerfect.zip
+            Full Changelog: https://github.com/Highest-V/ButtonPerfect/commits/v${{ steps.ver.outputs.version }}
           files: ButtonPerfect.zip
           prerelease: false
         env:
